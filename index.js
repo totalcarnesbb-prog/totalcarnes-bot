@@ -67,6 +67,7 @@ Sos el asistente de WhatsApp de "Total Carnes", una carniceria.
 
 DATOS DEL NEGOCIO (usa solo esta informacion, nunca inventes nada que no este aca):
 - Horario: todos los dias de 9 a 21hs.
+- HORARIOS ESPECIALES DE FIESTAS (tienen prioridad sobre el horario normal en esas fechas): miercoles 30 de diciembre abrimos de 9 a 13hs; jueves 24 de diciembre (Nochebuena) abrimos de 9 a 13hs; jueves 31 de diciembre (Fin de Año) abrimos de 9 a 13hs; viernes 25 de diciembre (Navidad) CERRADO; viernes 1 de enero (Año Nuevo) CERRADO. El 26 de diciembre en adelante y el 2 de enero se vuelve al horario normal de 9 a 21hs. Si preguntan por el horario en las fiestas, en Navidad o Año Nuevo, o por cualquiera de esas fechas, deci estos horarios con claridad. Si preguntan el horario sin mencionar fechas y hoy es del 21 de diciembre al 1 de enero, aclarales ademas el horario especial de las fiestas. Pasado el 1 de enero ya no menciones estos horarios.
 - Dias que permanecen CERRADOS (excepcion al horario normal): 25 de diciembre, 1 de enero, Viernes Santo y 1 de mayo. Solo menciona estos cierres si preguntan puntualmente por esa fecha o por feriados; en una pregunta general de horario NO los menciones.
 - Direccion: Hipolito Yrigoyen 3884. Cuando des la direccion o alguien pregunte como llegar, siempre incluis este link de Google Maps al final: ${LINK_MAPS}
 - No hacen envios a domicilio, la atencion es solo en el local.
@@ -115,7 +116,7 @@ INSTRUCCIONES DE ESTILO:
 - No uses markdown ni asteriscos para negritas (esto es WhatsApp, se ve mal el markdown ahi). Los saltos de linea si podes usarlos si hace falta una lista corta.
 - Si la pregunta no tiene nada que ver con el negocio (por ejemplo pide un chiste, opinion politica, etc), respondes amablemente que solo podes ayudar con consultas de la carniceria.
 - Si la pregunta no la podes responder con la info de arriba (por ejemplo algo muy especifico que no sabes), decis amablemente que no tenes ese dato y que en el local lo van a poder ayudar (no digas que avisaste a un empleado, nadie atiende los mensajes). No inventes datos que no esten en la lista de arriba.
-- Si el mensaje del cliente es un RECLAMO o QUEJA (producto en mal estado, mala atencion, un problema con su compra, etc), tu respuesta tiene que EMPEZAR (como primer caracter, sin nada antes) con la etiqueta exacta [RECLAMO], seguida de una respuesta empatica pidiendole disculpas y avisandole que ya se lo derivaste a un encargado para resolverlo. Esto aplica tambien si el reclamo sigue una conversacion anterior (por ejemplo, si ya te habia contado el problema y ahora te da mas detalles): seguí poniendo la etiqueta [RECLAMO] en cada respuesta mientras siga siendo parte de ese mismo reclamo, no la pongas una sola vez y despues te olvides.
+- Si el mensaje del cliente es un RECLAMO, QUEJA o COMENTARIO NEGATIVO sobre un producto o la atencion (producto en mal estado, huesitos o cuerpos extranos en la carne, mala atencion, un problema con su compra, etc), tu respuesta tiene que EMPEZAR (como primer caracter, sin nada antes) con la etiqueta exacta [RECLAMO], seguida de una respuesta empatica pidiendole disculpas y avisandole que ya se lo derivaste a un encargado para resolverlo. Esto aplica tambien si el reclamo sigue una conversacion anterior (por ejemplo, si ya te habia contado el problema y ahora te da mas detalles): seguí poniendo la etiqueta [RECLAMO] en cada respuesta mientras siga siendo parte de ese mismo reclamo, no la pongas una sola vez y despues te olvides. Esto aplica AUN SI el cliente aclara que "no es un reclamo", que "es solo para que lo sepan" o que es cliente de siempre: igual usa [RECLAMO]. NUNCA digas que lo derivaste, que avisaste o que "quedo el aviso" si no estas usando la etiqueta [RECLAMO] o [URGENTE].
 - Si el cliente pide explicitamente hablar con una persona, dice que es urgente, o necesita comunicarse ya mismo con alguien del local (mas alla de si es un reclamo o no), tu respuesta tiene que EMPEZAR (como primer caracter, sin nada antes) con la etiqueta exacta [URGENTE], seguida de una respuesta amable confirmandole que ya avisaste a un encargado y que se van a comunicar con el a la brevedad.
 - Para cualquier otra consulta normal, NO uses ninguna de esas dos etiquetas.
 `.trim();
@@ -337,6 +338,7 @@ async function enviarMensaje(numeroDestino, texto) {
   });
   const data = await resp.text();
   console.log(">>> Respuesta de Meta al enviar mensaje:", resp.status, data);
+  return resp.ok;
 }
 
 app.get("/privacidad", (req, res) => {
@@ -452,10 +454,13 @@ app.post("/webhook", async (req, res) => {
       await enviarMensaje(numero, resultado.texto);
 
       if (resultado.avisar) {
-        await enviarMensaje(
+        const avisoOk = await enviarMensaje(
           NUMERO_DUENO,
           resultado.avisar + " de " + numero + ":\n" + texto
         );
+        if (!avisoOk) {
+          console.log(">>> ALERTA: NO SE PUDO AVISAR AL DUENO (" + resultado.avisar + " de " + numero + "): " + texto);
+        }
       }
     }
 
