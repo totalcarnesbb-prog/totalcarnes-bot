@@ -341,6 +341,50 @@ async function enviarMensaje(numeroDestino, texto) {
   return resp.ok;
 }
 
+// Aviso al dueno: usa la plantilla aprobada "aviso_dueno" (funciona siempre, sin ventana de 24hs).
+// Si la plantilla falla, intenta con mensaje normal. Devuelve true si alguno se envio.
+function limpiarParametro(t) {
+  return String(t).replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, 900) || "-";
+}
+
+async function enviarAvisoDueno(tipo, cliente, texto) {
+  try {
+    const url = "https://graph.facebook.com/v20.0/" + PHONE_NUMBER_ID + "/messages";
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + WHATSAPP_TOKEN,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: normalizarNumeroAR(NUMERO_DUENO),
+        type: "template",
+        template: {
+          name: "aviso_dueno",
+          language: { code: "es_AR" },
+          components: [
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: limpiarParametro(tipo) },
+                { type: "text", text: limpiarParametro(cliente) },
+                { type: "text", text: limpiarParametro(texto) },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+    const data = await resp.text();
+    console.log(">>> Respuesta de Meta al enviar PLANTILLA aviso_dueno:", resp.status, data);
+    if (resp.ok) return true;
+  } catch (e) {
+    console.log(">>> Error enviando plantilla aviso_dueno:", e);
+  }
+  return await enviarMensaje(NUMERO_DUENO, tipo + " de " + cliente + ":\n" + texto);
+}
+
 app.get("/privacidad", (req, res) => {
   res.send(
     "<html><head><meta charset=\"utf-8\"><title>Politica de Privacidad - Total Carnes</title></head>" +
@@ -454,10 +498,7 @@ app.post("/webhook", async (req, res) => {
       await enviarMensaje(numero, resultado.texto);
 
       if (resultado.avisar) {
-        const avisoOk = await enviarMensaje(
-          NUMERO_DUENO,
-          resultado.avisar + " de " + numero + ":\n" + texto
-        );
+        const avisoOk = await enviarAvisoDueno(resultado.avisar, numero, texto);
         if (!avisoOk) {
           console.log(">>> ALERTA: NO SE PUDO AVISAR AL DUENO (" + resultado.avisar + " de " + numero + "): " + texto);
         }
